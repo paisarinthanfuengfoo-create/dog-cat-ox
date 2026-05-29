@@ -79,7 +79,7 @@
             <div class="space-y-3">
                 <!-- AI Mode -->
                 <div class="border-t pt-4">
-                    <span class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">เล่นคนเดียว</span>
+                    <span class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">เล่นคนเดียว (ไม่ต้องใช้เน็ต)</span>
                     <div class="grid grid-cols-2 gap-2">
                         <button onclick="startSinglePlayer('easy')" class="w-full py-3 px-4 bg-emerald-500 hover:bg-emerald-600 text-white font-bold rounded-xl transition duration-150 shadow-md">
                             🤖 AI ง่ายมาก
@@ -91,8 +91,8 @@
                 </div>
 
                 <!-- Online Mode -->
-                <div class="border-t pt-4 space-y-3">
-                    <span class="block text-xs font-semibold text-slate-400 uppercase tracking-wider">เล่นออนไลน์กับเพื่อน</span>
+                <div id="onlineSection" class="border-t pt-4 space-y-3">
+                    <span class="block text-xs font-semibold text-slate-400 uppercase tracking-wider">เล่นออนไลน์กับเพื่อน (ต้องตั้งค่าคีย์)</span>
                     
                     <!-- Create Room -->
                     <button onclick="createOnlineRoom()" class="w-full py-3 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl transition duration-150 shadow-md flex items-center justify-center gap-2">
@@ -216,7 +216,7 @@
         สร้างสรรค์ด้วย ❤️ พัฒนาบนหน้าเว็บโดยตรง ⚡️ เล่นได้ทุกที่ ทุกเวลา
     </footer>
 
-    <!-- Firebase SDKs -->
+    <!-- Firebase SDKs & Game Logic Module -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
@@ -228,18 +228,36 @@
         const firebaseConfig = typeof __firebase_config !== 'undefined' 
             ? JSON.parse(__firebase_config) 
             : {
+                // หากคุณต้องการเล่นออนไลน์แบบโฮสต์เอง ให้ใส่ข้อมูล Firebase ของคุณที่นี่ได้เลยครับ
                 apiKey: "", 
-                authDomain: "dogvscat-tictactoe.firebaseapp.com",
-                projectId: "dogvscat-tictactoe",
-                storageBucket: "dogvscat-tictactoe.appspot.com",
-                messagingSenderId: "123456789",
-                appId: "1:123456789:web:abcdef"
+                authDomain: "",
+                projectId: "",
+                storageBucket: "",
+                messagingSenderId: "",
+                appId: ""
               };
 
-        const app = initializeApp(firebaseConfig);
-        const auth = getAuth(app);
-        const db = getFirestore(app);
-        const appId = typeof __app_id !== 'undefined' ? __app_id : 'dogvscat-ox-online';
+        let app = null;
+        let auth = null;
+        let db = null;
+        let appId = 'dogvscat-ox-online';
+        let firebaseEnabled = false;
+
+        // ป้องกันไม่ให้หน้าเว็บแครชเนื่องจาก Api Key ว่าง
+        if (firebaseConfig && firebaseConfig.apiKey && firebaseConfig.apiKey.trim() !== "") {
+            try {
+                app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+                appId = typeof __app_id !== 'undefined' ? __app_id : 'dogvscat-ox-online';
+                firebaseEnabled = true;
+                console.log("Firebase initialized successfully!");
+            } catch (err) {
+                console.warn("Failed to initialize Firebase:", err);
+            }
+        } else {
+            console.warn("No valid Firebase Api Key provided. Running in offline/AI backup mode only.");
+        }
 
         // Audio System (Smarter & Safer Web Audio API Synthesizer)
         let audioCtx = null;
@@ -312,8 +330,7 @@
                     osc.stop(audioCtx.currentTime + 0.45);
                 }
             } catch (e) {
-                // Ignore audio errors gracefully
-                console.log("Audio not supported yet or blocked by browser.");
+                console.log("Audio contextual block bypassed.");
             }
         }
 
@@ -348,31 +365,45 @@
 
         // Initial Authentication
         async function initAuth() {
+            if (!firebaseEnabled) return;
             try {
                 await signInAnonymously(auth);
             } catch (err) {
-                console.warn("Online service database connection issue, fallback enabled:", err);
+                console.warn("Online database service unreached:", err);
             }
         }
 
-        onAuthStateChanged(auth, (authUser) => {
-            if (authUser) {
-                user = authUser;
-                const urlParams = new URLSearchParams(window.location.search);
-                const roomCode = urlParams.get('room');
-                if (roomCode && roomCode.length === 6) {
-                    document.getElementById('roomInput').value = roomCode;
-                    window.joinOnlineRoom();
+        if (firebaseEnabled) {
+            onAuthStateChanged(auth, (authUser) => {
+                if (authUser) {
+                    user = authUser;
+                    const urlParams = new URLSearchParams(window.location.search);
+                    const roomCode = urlParams.get('room');
+                    if (roomCode && roomCode.length === 6) {
+                        document.getElementById('roomInput').value = roomCode;
+                        window.joinOnlineRoom();
+                    }
                 }
+            });
+            initAuth();
+        } else {
+            // ซ่อนปุ่มออนไลน์ หากไม่มีการใส่คีย์ Firebase เพื่อป้องกันสับสน
+            const onlineSection = document.getElementById('onlineSection');
+            if (onlineSection) {
+                onlineSection.innerHTML = `
+                    <div class="bg-amber-50 p-3 rounded-xl border border-amber-200 text-center text-xs text-amber-700">
+                        ⚠️ โหมดออนไลน์ปิดอยู่ชั่วคราว (ยังไม่ได้ใส่คีย์ Firebase)<br>
+                        <strong>แต่คุณยังสามารถเล่นกับ AI แสนสนุกด้านบนได้ทันที!</strong>
+                    </div>
+                `;
             }
-        });
+        }
 
-        // Run Auth but don't let it block local button actions
-        initAuth();
-
-        // UI Select Symbol
+        // ==========================================
+        // 3. EXPOSE MAIN FUNCTIONS TO WINDOW (GLOBAL)
+        // ==========================================
         window.selectSymbol = function(type) {
-            initAudio(); // Initialize audio context on first click
+            initAudio();
             playSynthSound('click');
             chosenLobbySymbol = type;
             const selectDogBtn = document.getElementById('selectDog');
@@ -387,9 +418,6 @@
             }
         };
 
-        // ==========================================
-        // 3. OFFLINE / AI GAMEPLAY LOGIC
-        // ==========================================
         window.startSinglePlayer = function(difficulty) {
             initAudio();
             playSynthSound('click');
@@ -436,8 +464,12 @@
         window.createOnlineRoom = async function() {
             initAudio();
             playSynthSound('click');
+            if (!firebaseEnabled) {
+                showToast("ระบบยังไม่ได้ใส่คีย์ Firebase! ลองเล่นโหมด AI แทนนะ");
+                return;
+            }
             if (!user) {
-                showToast("กำลังเชื่อมต่อเซิร์ฟเวอร์สำรอง... กรุณากดปุ่มอีกครั้ง");
+                showToast("กำลังรอการเชื่อมต่อฐานข้อมูล... กรุณากดปุ่มอีกครั้ง");
                 await initAuth();
                 return;
             }
@@ -468,15 +500,19 @@
                 startOnlineGameListener(roomCode);
             } catch (err) {
                 console.error("Firestore error creating room:", err);
-                showToast("ไม่สามารถเชื่อมต่อระบบออนไลน์ได้ กรุณาใช้โหมดเล่นกับบอท");
+                showToast("ระบบขัดข้องในการสร้างห้องเซิร์ฟเวอร์");
             }
         };
 
         window.joinOnlineRoom = async function() {
             initAudio();
             playSynthSound('click');
+            if (!firebaseEnabled) {
+                showToast("ระบบยังไม่ได้ใส่คีย์ Firebase!");
+                return;
+            }
             if (!user) {
-                showToast("กำลังรีเฟรชเครือข่าย... กรุณากดเข้าห้องอีกครั้ง");
+                showToast("กำลังรีเฟรชระบบ... กรุณากดเข้าห้องอีกครั้ง");
                 await initAuth();
                 return;
             }
@@ -519,7 +555,7 @@
 
             } catch (err) {
                 console.error("Firestore error joining:", err);
-                showToast("ไม่พบการเชื่อมต่อเครือข่ายห้องนี้");
+                showToast("ไม่พบข้อมูลเซิร์ฟเวอร์สำหรับห้องนี้");
             }
         };
 
@@ -545,7 +581,7 @@
                 handleOnlineStateUpdate(data);
             }, (error) => {
                 console.error("Online Listener Error:", error);
-                showToast("การเชื่อมต่อระบบเครือข่ายถูกตัดขาด");
+                showToast("ขาดการเชื่อมต่อกับเซิร์ฟเวอร์");
             });
         }
 
