@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dog vs Cat - Tic Tac Toe Online</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;600;700&family=Mitr:wght@300;400;600&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Mitr', sans-serif;
+            background: linear-gradient(135deg, #FFDEE9 0%, #B5FFFC 100%);
+            min-height: 100vh;
+        }
+        .fancy-font {
+            font-family: 'Chakra Petch', sans-serif;
+        }
+        .game-cell {
+            transition: all 0.2s ease-in-out;
+        }
+        .game-cell:hover {
+            transform: scale(1.05);
+        }
+        .pop-in {
+            animation: popIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275) both;
+        }
+        @keyframes popIn {
+            0% { transform: scale(0); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .pulse-slow {
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.03); }
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center justify-between p-4 md:p-8 text-slate-800">
+
+    <!-- Header -->
+    <header class="text-center w-full max-w-md my-2">
+        <h1 class="text-4xl md:text-5xl font-extrabold text-indigo-600 drop-shadow-md fancy-font flex items-center justify-center gap-2">
+            <span>🐶</span> <span class="bg-clip-text text-transparent bg-gradient-to-r from-indigo-600 to-pink-500">DOG vs CAT</span> <span>🐱</span>
+        </h1>
+        <p class="text-xs md:text-sm text-slate-600 mt-1">เกม OX ออนไลน์แบบเรียลไทม์ ธีมสัตว์เลี้ยงแสนรัก</p>
+    </header>
+
+    <!-- Main Container -->
+    <main class="w-full max-w-md bg-white/90 backdrop-blur-md rounded-3xl p-6 shadow-2xl border-4 border-white flex-grow flex flex-col justify-between my-4">
+        
+        <!-- Screen 1: Lobby / Menu -->
+        <div id="lobbyScreen" class="space-y-6 py-4">
+            <div class="text-center">
+                <p class="text-slate-500 text-sm">เลือกโหมดการเล่นที่ต้องการ</p>
+            </div>
+
+            <!-- Choose Side (For Offline & Host) -->
+            <div class="bg-indigo-50 p-4 rounded-2xl border border-indigo-100">
+                <span class="block text-center text-sm font-semibold text-indigo-700 mb-3">เลือกฝั่งของคุณ (สำหรับเล่นคนเดียว/สร้างห้อง)</span>
+                <div class="grid grid-cols-2 gap-3">
+                    <button id="selectDog" onclick="selectSymbol('dog')" class="p-4 rounded-xl bg-indigo-600 text-white shadow-lg flex flex-col items-center justify-center border-4 border-transparent transition-all">
+                        <span class="text-4xl mb-1">🐶</span>
+                        <span class="text-sm font-bold">หมาสุดซ่า (X)</span>
+                    </button>
+                    <button id="selectCat" onclick="selectSymbol('cat')" class="p-4 rounded-xl bg-white text-slate-700 hover:bg-slate-50 flex flex-col items-center justify-center border-4 border-transparent transition-all">
+                        <span class="text-4xl mb-1">🐱</span>
+                        <span class="text-sm font-bold">แมวสุดกวน (O)</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="space-y-3">
+                <!-- AI Mode -->
+                <div class="border-t pt-4">
+                    <span class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-2">เล่นคนเดียว</span>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button onclick="startSinglePlayer('easy')" class="w-full py-3 px-4 bg-emerald-500 hover:bg-emerald-600 text-white font-bold rounded-xl transition duration-150 shadow-md">
+                            🤖 AI ง่ายมาก
+                        </button>
+                        <button onclick="startSinglePlayer('hard')" class="w-full py-3 px-4 bg-orange-500 hover:bg-orange-600 text-white font-bold rounded-xl transition duration-150 shadow-md">
+                            🧠 AI อัจฉริยะ
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Online Mode -->
+                <div class="border-t pt-4 space-y-3">
+                    <span class="block text-xs font-semibold text-slate-400 uppercase tracking-wider">เล่นออนไลน์กับเพื่อน</span>
+                    
+                    <!-- Create Room -->
+                    <button onclick="createOnlineRoom()" class="w-full py-3 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl transition duration-150 shadow-md flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-plus"></i> สร้างห้องใหม่
+                    </button>
+                    
+                    <div class="relative flex py-2 items-center">
+                        <div class="flex-grow border-t border-slate-200"></div>
+                        <span class="flex-shrink mx-4 text-slate-400 text-xs uppercase">หรือ</span>
+                        <div class="flex-grow border-t border-slate-200"></div>
+                    </div>
+
+                    <!-- Join Room -->
+                    <div class="flex gap-2">
+                        <input type="text" id="roomInput" placeholder="ใส่รหัสห้อง 6 หลัก" class="flex-grow px-4 py-3 border-2 border-slate-200 rounded-xl focus:outline-none focus:border-indigo-500 uppercase font-mono text-center tracking-widest text-lg">
+                        <button onclick="joinOnlineRoom()" class="px-5 bg-pink-500 hover:bg-pink-600 text-white font-bold rounded-xl transition duration-150 shadow-md flex items-center justify-center">
+                            <i class="fa-solid fa-right-to-bracket mr-2"></i> เข้าห้อง
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Screen 2: Game Board -->
+        <div id="gameScreen" class="hidden space-y-4">
+            
+            <!-- Online Status & Info -->
+            <div id="onlineInfoBar" class="hidden bg-slate-100 p-3 rounded-2xl text-xs flex flex-col gap-1 items-center justify-center text-center">
+                <div class="flex items-center gap-2">
+                    <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping"></span>
+                    <span class="font-bold text-slate-700 text-sm">รหัสห้อง: <span id="displayRoomCode" class="font-mono text-indigo-600 bg-white px-2 py-0.5 rounded border border-indigo-200 select-all">------</span></span>
+                </div>
+                <div class="flex gap-2 mt-1">
+                    <button onclick="copyRoomCode()" class="text-indigo-600 hover:underline font-semibold flex items-center gap-1">
+                        <i class="fa-regular fa-copy"></i> คัดลอกรหัส
+                    </button>
+                    <span class="text-slate-300">|</span>
+                    <button onclick="copyRoomLink()" class="text-indigo-600 hover:underline font-semibold flex items-center gap-1">
+                        <i class="fa-solid fa-share-nodes"></i> คัดลอกลิงก์เชิญ
+                    </button>
+                </div>
+                <div id="connectionStatus" class="text-slate-500 font-medium mt-1">กำลังรอผู้เล่นอีกคน...</div>
+            </div>
+
+            <!-- Active Players Status -->
+            <div class="grid grid-cols-3 items-center justify-between bg-gradient-to-r from-indigo-50 to-pink-50 p-3 rounded-2xl border border-slate-100">
+                <!-- Player 1 -->
+                <div id="p1Status" class="flex flex-col items-center p-2 rounded-xl transition-all">
+                    <span class="text-3xl" id="p1Emoji">🐶</span>
+                    <span class="text-xs font-bold truncate max-w-[80px]" id="p1Name">ผู้เล่น 1</span>
+                    <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-700 mt-1" id="p1Role">X (หมา)</span>
+                </div>
+                
+                <!-- VS Indicator / Timer / Turn -->
+                <div class="text-center flex flex-col items-center">
+                    <div id="turnIndicator" class="bg-indigo-600 text-white text-xs px-3 py-1.5 rounded-full font-bold shadow-md pulse-slow">
+                        ตาของคุณ!
+                    </div>
+                    <span class="text-slate-400 text-xs font-bold mt-2">VS</span>
+                </div>
+
+                <!-- Player 2 -->
+                <div id="p2Status" class="flex flex-col items-center p-2 rounded-xl opacity-50 transition-all">
+                    <span class="text-3xl" id="p2Emoji">🐱</span>
+                    <span class="text-xs font-bold truncate max-w-[80px]" id="p2Name">บอท AI</span>
+                    <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-pink-100 text-pink-700 mt-1" id="p2Role">O (แมว)</span>
+                </div>
+            </div>
+
+            <!-- Tic Tac Toe Grid -->
+            <div class="grid grid-cols-3 gap-3 aspect-square w-full max-w-[340px] mx-auto bg-slate-100 p-3 rounded-2xl shadow-inner border border-slate-200">
+                <!-- 9 Cells -->
+                <button onclick="makeMove(0)" class="game-cell aspect-square bg-white hover:bg-slate-50 rounded-xl shadow-sm text-5xl flex items-center justify-center focus:outline-none border-2 border-transparent transition-all" id="cell-0"></button>
+                <button onclick="makeMove(1)" class="game-cell aspect-square bg-white hover:bg-slate-50 rounded-xl shadow-sm text-5xl flex items-center justify-center focus:outline-none border-2 border-transparent transition-all" id="cell-1"></button>
+                <button onclick="makeMove(2)" class="game-cell aspect-square bg-white hover:bg-slate-50 rounded-xl shadow-sm text-5xl flex items-center justify-center focus:outline-none border-2 border-transparent transition-all" id="cell-2"></button>
+                <button onclick="makeMove(3)" class="game-cell aspect-square bg-white hover:bg-slate-50 rounded-xl shadow-sm text-5xl flex items-center justify-center focus:outline-none border-2 border-transparent transition-all" id="cell-3"></button>
+                <button onclick="makeMove(4)" class="game-cell aspect-square bg-white hover:bg-slate-50 rounded-xl shadow-sm text-5xl flex items-center justify-center focus:outline-none border-2 border-transparent transition-all" id="cell-4"></button>
+                <button onclick="makeMove(5)" class="game-cell aspect-square bg-white hover:bg-slate-50 rounded-xl shadow-sm text-5xl flex items-center justify-center focus:outline-none border-2 border-transparent transition-all" id="cell-5"></button>
+                <button onclick="makeMove(6)" class="game-cell aspect-square bg-white hover:bg-slate-50 rounded-xl shadow-sm text-5xl flex items-center justify-center focus:outline-none border-2 border-transparent transition-all" id="cell-6"></button>
+                <button onclick="makeMove(7)" class="game-cell aspect-square bg-white hover:bg-slate-50 rounded-xl shadow-sm text-5xl flex items-center justify-center focus:outline-none border-2 border-transparent transition-all" id="cell-7"></button>
+                <button onclick="makeMove(8)" class="game-cell aspect-square bg-white hover:bg-slate-50 rounded-xl shadow-sm text-5xl flex items-center justify-center focus:outline-none border-2 border-transparent transition-all" id="cell-8"></button>
+            </div>
+
+            <!-- In-game Controls -->
+            <div class="flex gap-2">
+                <button onclick="resetGame()" class="flex-grow py-3 px-4 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold rounded-xl transition duration-150 flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-arrow-rotate-left"></i> เริ่มตาใหม่
+                </button>
+                <button onclick="backToLobby()" class="py-3 px-4 bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold rounded-xl transition duration-150">
+                    <i class="fa-solid fa-house"></i> หน้าแรก
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- Custom Modal / Overlay for Result & Alerts -->
+    <div id="modalOverlay" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl p-6 w-full max-w-xs text-center shadow-2xl border-4 border-indigo-100 pop-in space-y-4">
+            <div id="modalEmoji" class="text-7xl">🏆</div>
+            <h2 id="modalTitle" class="text-2xl font-black text-indigo-600 fancy-font">ยินดีด้วย!</h2>
+            <p id="modalMessage" class="text-slate-600 text-sm">คุณชนะการประลองในตานี้!</p>
+            <div class="flex flex-col gap-2 pt-2">
+                <button id="modalPrimaryBtn" class="py-3 px-4 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl transition shadow-md w-full">
+                    เล่นต่อเลย!
+                </button>
+                <button onclick="closeModal()" class="py-2 px-4 text-slate-400 hover:text-slate-600 text-xs font-semibold">
+                    ปิดหน้าต่างนี้
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast notification -->
+    <div id="toast" class="opacity-0 pointer-events-none fixed bottom-6 bg-slate-800 text-white text-xs px-4 py-2.5 rounded-full shadow-lg transition-all duration-300 transform translate-y-2 z-50 flex items-center gap-2">
+        <i class="fa-solid fa-circle-info text-indigo-400"></i>
+        <span id="toastMessage">คัดลอกรหัสเรียบร้อยแล้ว</span>
+    </div>
+
+    <!-- Footer -->
+    <footer class="text-center text-[10px] text-slate-500 w-full mt-2">
+        สร้างสรรค์ด้วย ❤️ พัฒนาบนหน้าเว็บโดยตรง ⚡️ เล่นได้ทุกที่ ทุกเวลา
+    </footer>
+
+    <!-- Firebase SDKs -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, getDoc, onSnapshot, updateDoc, arrayUnion } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // ==========================================
+        // 1. CONFIGURATION & FIREBASE SETUP
+        // ==========================================
+        // Firebase configuration (Using dynamic configuration provided by environment if available, otherwise fallback)
+        const firebaseConfig = typeof __firebase_config !== 'undefined' 
+            ? JSON.parse(__firebase_config) 
+            : {
+                // FALLBACK: If running strictly on normal GitHub Pages without the platform injection, 
+                // you can also insert your own Firebase configuration here later.
+                apiKey: "", 
+                authDomain: "dogvscat-tictactoe.firebaseapp.com",
+                projectId: "dogvscat-tictactoe",
+                storageBucket: "dogvscat-tictactoe.appspot.com",
+                messagingSenderId: "123456789",
+                appId: "1:123456789:web:abcdef"
+              };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'dogvscat-ox-online';
+
+        // Audio System (Web Audio API Synthesizer)
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        function playSynthSound(type) {
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            if (type === 'click') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(300, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(600, audioCtx.currentTime + 0.1);
+                gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.1);
+            } else if (type === 'place-x') {
+                // Dog Bark Sound Effect (Rough synth approximation)
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(150, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(400, audioCtx.currentTime + 0.08);
+                osc.frequency.exponentialRampToValueAtTime(120, audioCtx.currentTime + 0.15);
+                gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.15);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.16);
+            } else if (type === 'place-o') {
+                // Cat Meow Sound Effect (Ascending high frequency)
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(440, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(880, audioCtx.currentTime + 0.15);
+                osc.frequency.exponentialRampToValueAtTime(700, audioCtx.currentTime + 0.25);
+                gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.25);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.26);
+            } else if (type === 'win') {
+                // Fanfare
+                const notes = [261.63, 329.63, 392.00, 523.25]; // C E G C
+                notes.forEach((freq, idx) => {
+                    const singleOsc = audioCtx.createOscillator();
+                    const singleGain = audioCtx.createGain();
+                    singleOsc.connect(singleGain);
+                    singleGain.connect(audioCtx.destination);
+                    singleOsc.type = 'sine';
+                    singleOsc.frequency.setValueAtTime(freq, audioCtx.currentTime + idx * 0.1);
+                    singleGain.gain.setValueAtTime(0.15, audioCtx.currentTime + idx * 0.1);
+                    singleGain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + idx * 0.1 + 0.3);
+                    singleOsc.start(audioCtx.currentTime + idx * 0.1);
+                    singleOsc.stop(audioCtx.currentTime + idx * 0.1 + 0.3);
+                });
+            } else if (type === 'tie') {
+                // Sad slide down
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(180, audioCtx.currentTime);
+                osc.frequency.linearRampToValueAtTime(90, audioCtx.currentTime + 0.4);
+                gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.4);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.45);
+            }
+        }
+
+        // ==========================================
+        // 2. GAME STATE MANAGEMENT
+        // ==========================================
+        let gameState = Array(9).fill(null); // Array size 9
+        let isMyTurn = false;
+        let mySymbol = 'X'; // 'X' is Dog, 'O' is Cat
+        let gameMode = 'offline'; // 'offline', 'ai-easy', 'ai-hard', 'online'
+        let currentRoomId = null;
+        let onlineUnsub = null;
+        let user = null;
+        let chosenLobbySymbol = 'dog'; // 'dog' (default) or 'cat'
+
+        // DOM Elements
+        const lobbyScreen = document.getElementById('lobbyScreen');
+        const gameScreen = document.getElementById('gameScreen');
+        const onlineInfoBar = document.getElementById('onlineInfoBar');
+        const displayRoomCode = document.getElementById('displayRoomCode');
+        const connectionStatus = document.getElementById('connectionStatus');
+        const p1Status = document.getElementById('p1Status');
+        const p2Status = document.getElementById('p2Status');
+        const p1Name = document.getElementById('p1Name');
+        const p2Name = document.getElementById('p2Name');
+        const p1Emoji = document.getElementById('p1Emoji');
+        const p2Emoji = document.getElementById('p2Emoji');
+        const p1Role = document.getElementById('p1Role');
+        const p2Role = document.getElementById('p2Role');
+        const turnIndicator = document.getElementById('turnIndicator');
+        const modalOverlay = document.getElementById('modalOverlay');
+
+        // Initial Authentication
+        async function initAuth() {
+            try {
+                // Anonymous sign-in for seamless online play
+                await signInAnonymously(auth);
+            } catch (err) {
+                console.error("Auth Error:", err);
+            }
+        }
+
+        onAuthStateChanged(auth, (authUser) => {
+            if (authUser) {
+                user = authUser;
+                // Auto join room if code exists in URL search params (?room=123456)
+                const urlParams = new URLSearchParams(window.location.search);
+                const roomCode = urlParams.get('room');
+                if (roomCode && roomCode.length === 6) {
+                    document.getElementById('roomInput').value = roomCode;
+                    window.joinOnlineRoom();
+                }
+            }
+        });
+
+        initAuth();
+
+        // UI Select Symbol
+        window.selectSymbol = function(type) {
+            playSynthSound('click');
+            chosenLobbySymbol = type;
+            const selectDogBtn = document.getElementById('selectDog');
+            const selectCatBtn = document.getElementById('selectCat');
+
+            if (type === 'dog') {
+                selectDogBtn.className = "p-4 rounded-xl bg-indigo-600 text-white shadow-lg flex flex-col items-center justify-center border-4 border-transparent transition-all";
+                selectCatBtn.className = "p-4 rounded-xl bg-white text-slate-700 hover:bg-slate-50 flex flex-col items-center justify-center border-4 border-transparent transition-all";
+            } else {
+                selectDogBtn.className = "p-4 rounded-xl bg-white text-slate-700 hover:bg-slate-50 flex flex-col items-center justify-center border-4 border-transparent transition-all";
+                selectCatBtn.className = "p-4 rounded-xl bg-pink-500 text-white shadow-lg flex flex-col items-center justify-center border-4 border-transparent transition-all";
+            }
+        };
+
+        // ==========================================
+        // 3. OFFLINE / AI GAMEPLAY LOGIC
+        // ==========================================
+        window.startSinglePlayer = function(difficulty) {
+            playSynthSound('click');
+            gameMode = 'ai-' + difficulty;
+            mySymbol = chosenLobbySymbol === 'dog' ? 'X' : 'O';
+            
+            // Set up UI
+            setupSinglePlayerUI();
+            
+            lobbyScreen.classList.add('hidden');
+            gameScreen.classList.remove('hidden');
+            onlineInfoBar.classList.add('hidden');
+            
+            resetBoard();
+            
+            // Game start - Dog always goes first
+            isMyTurn = mySymbol === 'X';
+            updateTurnIndicator();
+            
+            if (!isMyTurn) {
+                setTimeout(makeAIMove, 600);
+            }
+        };
+
+        function setupSinglePlayerUI() {
+            if (mySymbol === 'X') {
+                p1Emoji.innerText = '🐶';
+                p1Name.innerText = 'คุณ (น้องหมา)';
+                p1Role.innerText = 'X (หมา)';
+                p2Emoji.innerText = '🐱';
+                p2Name.innerText = 'บอท AI';
+                p2Role.innerText = 'O (แมว)';
+            } else {
+                p1Emoji.innerText = '🐱';
+                p1Name.innerText = 'คุณ (น้องแมว)';
+                p1Role.innerText = 'O (แมว)';
+                p2Emoji.innerText = '🐶';
+                p2Name.innerText = 'บอท AI';
+                p2Role.innerText = 'X (หมา)';
+            }
+        }
+
+        // ==========================================
+        // 4. ONLINE MULTIPLAYER LOGIC
+        // ==========================================
+        window.createOnlineRoom = async function() {
+            if (!user) return showToast("กำลังเตรียมระบบ กรุณารอครู่หนึ่ง...");
+            playSynthSound('click');
+
+            const roomCode = Math.floor(100000 + Math.random() * 900000).toString(); // 6 digits
+            currentRoomId = roomCode;
+            mySymbol = chosenLobbySymbol === 'dog' ? 'X' : 'O';
+
+            const roomData = {
+                roomId: roomCode,
+                status: 'waiting',
+                p1Id: user.uid,
+                p1Symbol: mySymbol,
+                p2Id: null,
+                p2Symbol: mySymbol === 'X' ? 'O' : 'X',
+                board: Array(9).fill(""),
+                turn: 'X', // X starts first
+                winner: null,
+                winningCombo: null,
+                lastMoveTime: Date.now()
+            };
+
+            try {
+                const roomDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', roomCode);
+                await setDoc(roomDocRef, roomData);
+                
+                showToast("สร้างห้องเรียบร้อยรหัส " + roomCode);
+                startOnlineGameListener(roomCode);
+            } catch (err) {
+                console.error("Firestore error creating room:", err);
+                showToast("ไม่สามารถสร้างห้องได้ กรุณาลองใหม่อีกครั้ง");
+            }
+        };
+
+        window.joinOnlineRoom = async function() {
+            if (!user) return showToast("กำลังเตรียมระบบ กรุณารอครู่หนึ่ง...");
+            playSynthSound('click');
+
+            const roomCode = document.getElementById('roomInput').value.trim().toUpperCase();
+            if (roomCode.length !== 6) {
+                return showToast("กรุณากรอกรหัสห้องให้ครบ 6 หลัก");
+            }
+
+            try {
+                const roomDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', roomCode);
+                const docSnap = await getDoc(roomDocRef);
+
+                if (!docSnap.exists()) {
+                    return showToast("ไม่พบห้องนี้ในระบบ! กรุณาตรวจสอบอีกครั้ง");
+                }
+
+                const roomData = docSnap.data();
+
+                if (roomData.status === 'playing' && roomData.p1Id !== user.uid && roomData.p2Id !== user.uid) {
+                    return showToast("ห้องนี้มีผู้เล่นครบแล้ว!");
+                }
+
+                currentRoomId = roomCode;
+
+                // If joining as second player
+                if (roomData.p1Id !== user.uid && !roomData.p2Id) {
+                    mySymbol = roomData.p1Symbol === 'X' ? 'O' : 'X';
+                    await updateDoc(roomDocRef, {
+                        p2Id: user.uid,
+                        status: 'playing'
+                    });
+                } else if (roomData.p1Id === user.uid) {
+                    // Rejoining as host
+                    mySymbol = roomData.p1Symbol;
+                } else {
+                    // Rejoining as guest
+                    mySymbol = roomData.p2Symbol;
+                }
+
+                showToast("เชื่อมต่อสำเร็จ กำลังเข้าห้อง...");
+                startOnlineGameListener(roomCode);
+
+            } catch (err) {
+                console.error("Firestore error joining:", err);
+                showToast("ไม่สามารถเข้าห้องได้ในขณะนี้");
+            }
+        };
+
+        function startOnlineGameListener(roomCode) {
+            gameMode = 'online';
+            lobbyScreen.classList.add('hidden');
+            gameScreen.classList.remove('hidden');
+            onlineInfoBar.classList.remove('hidden');
+            displayRoomCode.innerText = roomCode;
+
+            const roomDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', roomCode);
+            
+            if (onlineUnsub) onlineUnsub();
+
+            onlineUnsub = onSnapshot(roomDocRef, (snapshot) => {
+                if (!snapshot.exists()) {
+                    showToast("ห้องถูกยกเลิกแล้ว");
+                    backToLobby();
+                    return;
+                }
+
+                const data = snapshot.data();
+                handleOnlineStateUpdate(data);
+            }, (error) => {
+                console.error("Online Listener Error:", error);
+                showToast("ขาดการเชื่อมต่อกับเซิร์ฟเวอร์");
+            });
+        }
+
+        function handleOnlineStateUpdate(data) {
+            // Update Board
+            gameState = data.board.map(cell => cell === "" ? null : cell);
+            renderBoard();
+
+            // Setup Players Info
+            const isHost = data.p1Id === user.uid;
+            
+            if (isHost) {
+                // I am Player 1
+                p1Name.innerText = "คุณ (ฉัน)";
+                p1Emoji.innerText = data.p1Symbol === 'X' ? '🐶' : '🐱';
+                p1Role.innerText = `${data.p1Symbol} (${data.p1Symbol === 'X' ? 'หมา' : 'แมว'})`;
+
+                if (data.p2Id) {
+                    p2Name.innerText = "ผู้เล่น 2";
+                    p2Emoji.innerText = data.p2Symbol === 'X' ? '🐶' : '🐱';
+                    p2Role.innerText = `${data.p2Symbol} (${data.p2Symbol === 'X' ? 'หมา' : 'แมว'})`;
+                    p2Status.classList.remove('opacity-50');
+                    connectionStatus.innerText = "กำลังประลองฝีมือกันอยู่!";
+                } else {
+                    p2Name.innerText = "รอเพื่อนเข้าห้อง";
+                    p2Emoji.innerText = "❔";
+                    p2Role.innerText = data.p1Symbol === 'X' ? 'O (แมว)' : 'X (หมา)';
+                    p2Status.classList.add('opacity-50');
+                    connectionStatus.innerText = "กำลังรอเพื่อนเชื่อมต่อเข้ามา...";
+                }
+            } else {
+                // I am Player 2 (Joined)
+                p1Name.innerText = "ผู้เล่น 1 (โฮสต์)";
+                p1Emoji.innerText = data.p1Symbol === 'X' ? '🐶' : '🐱';
+                p1Role.innerText = `${data.p1Symbol} (${data.p1Symbol === 'X' ? 'หมา' : 'แมว'})`;
+
+                p2Name.innerText = "คุณ (ฉัน)";
+                p2Emoji.innerText = data.p2Symbol === 'X' ? '🐶' : '🐱';
+                p2Role.innerText = `${data.p2Symbol} (${data.p2Symbol === 'X' ? 'หมา' : 'แมว'})`;
+                p2Status.classList.remove('opacity-50');
+                connectionStatus.innerText = "เริ่มประลองได้เลย!";
+            }
+
+            // Sync Turn state
+            isMyTurn = data.turn === mySymbol && data.status === 'playing';
+            updateTurnIndicator();
+
+            // Check if game end determined by Server update
+            if (data.winner) {
+                if (data.winner === 'tie') {
+                    showGameResult('tie');
+                } else if (data.winner === mySymbol) {
+                    showGameResult('win', data.winningCombo);
+                } else {
+                    showGameResult('lose', data.winningCombo);
+                }
+            }
+        }
+
+        // ==========================================
+        // 5. GAME LOGIC MAIN INTERACTION
+        // ==========================================
+        window.makeMove = async function(index) {
+            if (gameState[index] !== null || !isMyTurn) return;
+
+            // Update offline state locally or Online to Cloud
+            if (gameMode.startsWith('ai')) {
+                gameState[index] = mySymbol;
+                playSynthSound(mySymbol === 'X' ? 'place-x' : 'place-o');
+                renderBoard();
+
+                const roundWon = checkWin(gameState);
+                if (roundWon) {
+                    showGameResult('win', roundWon);
+                    isMyTurn = false;
+                } else if (!gameState.includes(null)) {
+                    showGameResult('tie');
+                    isMyTurn = false;
+                } else {
+                    isMyTurn = false;
+                    updateTurnIndicator();
+                    // AI's turn
+                    setTimeout(makeAIMove, 600);
+                }
+            } else if (gameMode === 'online') {
+                isMyTurn = false; // block fast click
+                playSynthSound(mySymbol === 'X' ? 'place-x' : 'place-o');
+                
+                // Construct next move update
+                const newBoard = [...gameState];
+                newBoard[index] = mySymbol;
+                const dbBoardStrArr = newBoard.map(c => c === null ? "" : c);
+
+                const roundWon = checkWin(newBoard);
+                let winnerUpdate = null;
+                let winningComboUpdate = null;
+
+                if (roundWon) {
+                    winnerUpdate = mySymbol;
+                    winningComboUpdate = roundWon;
+                } else if (!dbBoardStrArr.includes("")) {
+                    winnerUpdate = 'tie';
+                }
+
+                try {
+                    const roomDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', currentRoomId);
+                    await updateDoc(roomDocRef, {
+                        board: dbBoardStrArr,
+                        turn: mySymbol === 'X' ? 'O' : 'X',
+                        winner: winnerUpdate,
+                        winningCombo: winningComboUpdate,
+                        lastMoveTime: Date.now()
+                    });
+                } catch (err) {
+                    console.error("Firestore move update fail:", err);
+                    isMyTurn = true; // Rollback
+                }
+            }
+        };
+
+        // Render board UI state
+        function renderBoard() {
+            for (let i = 0; i < 9; i++) {
+                const cell = document.getElementById(`cell-${i}`);
+                cell.className = "game-cell aspect-square bg-white hover:bg-slate-50 rounded-xl shadow-sm text-5xl flex items-center justify-center focus:outline-none border-2 border-transparent transition-all";
+                
+                if (gameState[i] === 'X') {
+                    cell.innerHTML = '<span class="pop-in select-none">🐶</span>';
+                    cell.disabled = true;
+                } else if (gameState[i] === 'O') {
+                    cell.innerHTML = '<span class="pop-in select-none">🐱</span>';
+                    cell.disabled = true;
+                } else {
+                    cell.innerHTML = '';
+                    cell.disabled = false;
+                }
+            }
+        }
+
+        function resetBoard() {
+            gameState = Array(9).fill(null);
+            renderBoard();
+        }
+
+        function updateTurnIndicator() {
+            if (isMyTurn) {
+                turnIndicator.innerText = "ตาของคุณ!";
+                turnIndicator.className = "bg-indigo-600 text-white text-xs px-3 py-1.5 rounded-full font-bold shadow-md pulse-slow";
+                p1Status.classList.add('ring-4', 'ring-indigo-400');
+                p2Status.classList.remove('ring-4', 'ring-pink-400');
+            } else {
+                turnIndicator.innerText = "รอคู่แข่ง...";
+                turnIndicator.className = "bg-slate-400 text-white text-xs px-3 py-1.5 rounded-full font-bold";
+                p1Status.classList.remove('ring-4', 'ring-indigo-400');
+                if (gameMode !== 'online' || p2Name.innerText !== "รอเพื่อนเข้าห้อง") {
+                    p2Status.classList.add('ring-4', 'ring-pink-400');
+                }
+            }
+        }
+
+        // ==========================================
+        // 6. AI ALGORITHMS
+        // ==========================================
+        function makeAIMove() {
+            if (!gameScreen.classList.contains('hidden') === false) return; // Prevent bot move after navigating away
+            
+            const aiSymbol = mySymbol === 'X' ? 'O' : 'X';
+            let bestMoveIndex;
+
+            if (gameMode === 'ai-easy') {
+                // Easy: Random move
+                const emptyIndices = [];
+                gameState.forEach((cell, idx) => {
+                    if (cell === null) emptyIndices.push(idx);
+                });
+                if (emptyIndices.length > 0) {
+                    bestMoveIndex = emptyIndices[Math.floor(Math.random() * emptyIndices.length)];
+                }
+            } else {
+                // Hard: Minimax Algorithm
+                bestMoveIndex = getBestMinimaxMove(gameState, aiSymbol, mySymbol);
+            }
+
+            if (bestMoveIndex !== undefined && bestMoveIndex !== null) {
+                gameState[bestMoveIndex] = aiSymbol;
+                playSynthSound(aiSymbol === 'X' ? 'place-x' : 'place-o');
+                renderBoard();
+
+                const roundWon = checkWin(gameState);
+                if (roundWon) {
+                    showGameResult('lose', roundWon);
+                    isMyTurn = false;
+                } else if (!gameState.includes(null)) {
+                    showGameResult('tie');
+                    isMyTurn = false;
+                } else {
+                    isMyTurn = true;
+                    updateTurnIndicator();
+                }
+            }
+        }
+
+        // Minimax function for Smart AI
+        function getBestMinimaxMove(boardState, aiSymbol, humanSymbol) {
+            let bestScore = -Infinity;
+            let move;
+
+            for (let i = 0; i < 9; i++) {
+                if (boardState[i] === null) {
+                    boardState[i] = aiSymbol;
+                    let score = minimax(boardState, 0, false, aiSymbol, humanSymbol);
+                    boardState[i] = null;
+                    if (score > bestScore) {
+                        bestScore = score;
+                        move = i;
+                    }
+                }
+            }
+            return move;
+        }
+
+        function minimax(tempBoard, depth, isMaximizing, aiSymbol, humanSymbol) {
+            const winner = checkWinNoCombo(tempBoard);
+            if (winner === aiSymbol) return 10 - depth;
+            if (winner === humanSymbol) return depth - 10;
+            if (!tempBoard.includes(null)) return 0;
+
+            if (isMaximizing) {
+                let bestScore = -Infinity;
+                for (let i = 0; i < 9; i++) {
+                    if (tempBoard[i] === null) {
+                        tempBoard[i] = aiSymbol;
+                        let score = minimax(tempBoard, depth + 1, false, aiSymbol, humanSymbol);
+                        tempBoard[i] = null;
+                        bestScore = Math.max(score, bestScore);
+                    }
+                }
+                return bestScore;
+            } else {
+                let bestScore = Infinity;
+                for (let i = 0; i < 9; i++) {
+                    if (tempBoard[i] === null) {
+                        tempBoard[i] = humanSymbol;
+                        let score = minimax(tempBoard, depth + 1, true, aiSymbol, humanSymbol);
+                        tempBoard[i] = null;
+                        bestScore = Math.min(score, bestScore);
+                    }
+                }
+                return bestScore;
+            }
+        }
+
+        // ==========================================
+        // 7. UTILITY FUNCTIONS
+        // ==========================================
+        const winningConditions = [
+            [0, 1, 2], [3, 4, 5], [6, 7, 8], // Rows
+            [0, 3, 6], [1, 4, 7], [2, 5, 8], // Columns
+            [0, 4, 8], [2, 4, 6]             // Diagonals
+        ];
+
+        function checkWin(board) {
+            for (let i = 0; i < winningConditions.length; i++) {
+                const [a, b, c] = winningConditions[i];
+                if (board[a] && board[a] === board[b] && board[a] === board[c]) {
+                    return winningConditions[i];
+                }
+            }
+            return null;
+        }
+
+        function checkWinNoCombo(board) {
+            for (let i = 0; i < winningConditions.length; i++) {
+                const [a, b, c] = winningConditions[i];
+                if (board[a] && board[a] === board[b] && board[a] === board[c]) {
+                    return board[a];
+                }
+            }
+            return null;
+        }
+
+        // Show Winner Highlight and Result modal
+        function showGameResult(result, combo) {
+            // Highlight cells
+            if (combo) {
+                combo.forEach(idx => {
+                    const cell = document.getElementById(`cell-${idx}`);
+                    if (result === 'win') {
+                        cell.classList.add('bg-emerald-100', 'border-emerald-400');
+                    } else {
+                        cell.classList.add('bg-pink-100', 'border-pink-400');
+                    }
+                });
+            }
+
+            const modalEmoji = document.getElementById('modalEmoji');
+            const modalTitle = document.getElementById('modalTitle');
+            const modalMessage = document.getElementById('modalMessage');
+            const primaryBtn = document.getElementById('modalPrimaryBtn');
+
+            if (result === 'win') {
+                playSynthSound('win');
+                modalEmoji.innerText = mySymbol === 'X' ? '🐶👑' : '🐱👑';
+                modalTitle.innerText = "คุณเป็นผู้ชนะ!";
+                modalMessage.innerText = `${mySymbol === 'X' ? 'น้องหมาสุดสตรอง' : 'น้องแมวสุดฉลาด'} คว้ารอบนี้ไปครองแล้ว!`;
+                modalTitle.className = "text-2xl font-black text-emerald-600 fancy-font";
+            } else if (result === 'lose') {
+                playSynthSound('tie'); // Downward tone
+                modalEmoji.innerText = mySymbol === 'X' ? '🐱😈' : '🐶😈';
+                modalTitle.innerText = "ฝ่ายตรงข้ามชนะ!";
+                modalMessage.innerText = "อย่าท้อแท้ไปนะ! ลองท้าทายใหม่อีกสักรอบซิ!";
+                modalTitle.className = "text-2xl font-black text-pink-600 fancy-font";
+            } else {
+                playSynthSound('tie');
+                modalEmoji.innerText = "🤝";
+                modalTitle.innerText = "เสมอเสมอกัน!";
+                modalMessage.innerText = "ทั้งคู่มีไหวพริบเสมอกันเลยนะ! เล่นตาถัดไปด่วน!";
+                modalTitle.className = "text-2xl font-black text-amber-500 fancy-font";
+            }
+
+            primaryBtn.onclick = () => {
+                closeModal();
+                resetGame();
+            };
+
+            setTimeout(() => {
+                modalOverlay.classList.remove('hidden');
+            }, 600);
+        }
+
+        window.closeModal = function() {
+            playSynthSound('click');
+            modalOverlay.classList.add('hidden');
+        };
+
+        window.resetGame = async function() {
+            playSynthSound('click');
+            if (gameMode.startsWith('ai')) {
+                resetBoard();
+                isMyTurn = mySymbol === 'X';
+                updateTurnIndicator();
+                if (!isMyTurn) {
+                    setTimeout(makeAIMove, 600);
+                }
+            } else if (gameMode === 'online' && currentRoomId) {
+                // Host resets or guest resets: clears the board on firebase
+                try {
+                    const roomDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', currentRoomId);
+                    await updateDoc(roomDocRef, {
+                        board: Array(9).fill(""),
+                        turn: 'X', // Standard reset to let X start first
+                        winner: null,
+                        winningCombo: null,
+                        lastMoveTime: Date.now()
+                    });
+                } catch (err) {
+                    console.error("Firestore Reset Fail:", err);
+                }
+            }
+        };
+
+        window.backToLobby = function() {
+            playSynthSound('click');
+            if (onlineUnsub) {
+                onlineUnsub();
+                onlineUnsub = null;
+            }
+            currentRoomId = null;
+            lobbyScreen.classList.remove('hidden');
+            gameScreen.classList.add('hidden');
+            resetBoard();
+        };
+
+        // Toast Messages
+        function showToast(message) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastMessage').innerText = message;
+            toast.className = "opacity-100 pointer-events-auto fixed bottom-6 bg-slate-800 text-white text-xs px-4 py-2.5 rounded-full shadow-lg transition-all duration-300 transform translate-y-0 z-50 flex items-center gap-2";
+            setTimeout(() => {
+                toast.className = "opacity-0 pointer-events-none fixed bottom-6 bg-slate-800 text-white text-xs px-4 py-2.5 rounded-full shadow-lg transition-all duration-300 transform translate-y-2 z-50 flex items-center gap-2";
+            }, 3000);
+        }
+
+        // Room Link and Code copy features
+        window.copyRoomCode = function() {
+            if (!currentRoomId) return;
+            playSynthSound('click');
+            
+            // Clipboard fallback as requested
+            const tempInput = document.createElement("input");
+            tempInput.value = currentRoomId;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+            
+            showToast("คัดลอกรหัสห้อง " + currentRoomId + " แล้ว!");
+        };
+
+        window.copyRoomLink = function() {
+            if (!currentRoomId) return;
+            playSynthSound('click');
+
+            const joinUrl = `${window.location.origin}${window.location.pathname}?room=${currentRoomId}`;
+            
+            const tempInput = document.createElement("input");
+            tempInput.value = joinUrl;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+
+            showToast("คัดลอกลิงก์ส่งต่อให้เพื่อนแล้ว!");
+        };
+    </script>
+</body>
+</html>
